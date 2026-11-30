@@ -4,12 +4,13 @@ import asyncio
 from telethon import TelegramClient
 from telethon.sessions import StringSession
 
+# ---- Configuration from GitHub Variables ----
 API_ID = int(os.environ["API_ID"])
 API_HASH = os.environ["API_HASH"]
 SESSION_STR = os.environ["SESSION_STRING"]
 TARGET_CHAT = os.environ["TARGET_CHAT"]
 
-# Split comma-separated sources, strip whitespace, drop empties
+# Comma-separated source chats, whitespace-trimmed, empties dropped
 SOURCE_CHATS = [s.strip() for s in os.environ["SOURCE_CHAT"].split(",") if s.strip()]
 
 STATE_FILE = "last_id.json"
@@ -27,14 +28,14 @@ def save_state(state):
         json.dump(state, f, indent=2)
 
 
-async def process_chat(client, chat, state):
+async def process_chat(client, entity, state):
     """Forward new messages from one source chat and update its last_id."""
-    key = str(chat)
+    key = str(entity.id)
     last_id = int(state.get(key, 0))
 
-    messages = await client.get_messages(chat, min_id=last_id, limit=100)
+    messages = await client.get_messages(entity, min_id=last_id, limit=100)
     if not messages:
-        print(f"[{chat}] No new messages.")
+        print(f"[{key}] No new messages.")
         return
 
     messages.reverse()  # chronological order
@@ -43,28 +44,28 @@ async def process_chat(client, chat, state):
 
     for msg in messages:
         try:
-            if msg.action is not None:          # skip service messages
+            if msg.action is not None:  # skip service messages
                 if msg.id > new_last_id:
                     new_last_id = msg.id
                 continue
 
             await client.forward_messages(TARGET_CHAT, msg)
             forwarded += 1
-            print(f"[{chat}] Forwarded msg {msg.id} from {msg.sender_id}")
+            print(f"[{key}] Forwarded msg {msg.id} from {msg.sender_id}")
 
             if msg.id > new_last_id:
                 new_last_id = msg.id
         except Exception as e:
-            print(f"[{chat}] Failed to forward msg {msg.id}: {e}")
+            print(f"[{key}] Failed to forward msg {msg.id}: {e}")
 
     if new_last_id > last_id:
         try:
-            await client.mark_read(chat, max_id=new_last_id)
+            await client.mark_read(entity, max_id=new_last_id)
         except Exception as e:
-            print(f"[{chat}] mark_read failed: {e}")
+            print(f"[{key}] mark_read failed: {e}")
 
         state[key] = new_last_id
-        print(f"[{chat}] last_id -> {new_last_id}, forwarded {forwarded}")
+        print(f"[{key}] last_id -> {new_last_id}, forwarded {forwarded}")
 
 
 async def main():
@@ -73,9 +74,19 @@ async def main():
     client = TelegramClient(StringSession(SESSION_STR), API_ID, API_HASH)
     await client.start()
 
+    # Warm up the entity cache so numeric IDs can be resolved.
+    # This only works for chats the account has actually joined.
+    try:
+        await client.get_dialogs()
+        print("Dialog cache warmed.")
+    except Exception as e:
+        print(f"get_dialogs failed: {e}")
+
     for chat in SOURCE_CHATS:
         try:
-            await process_chat(client, chat, state)
+            entity = await client.get_entity(chat)
+            print(f"Resolved {chat} -> id={entity.id}")
+            await process_chat(client, entity, state)
         except Exception as e:
             print(f"[{chat}] Unhandled error: {e}")
 
