@@ -16,6 +16,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -27,9 +28,9 @@ jobs:
 
       - name: Run forward script
         env:
-          API_ID: ${{ secrets.API_ID }}
-          API_HASH: ${{ secrets.API_HASH }}
-          SESSION_STRING: ${{ secrets.SESSION_STRING }}
+          API_ID: ${{ vars.API_ID }}
+          API_HASH: ${{ vars.API_HASH }}
+          SESSION_STRING: ${{ vars.SESSION_STRING }}
           SOURCE_CHAT: ${{ vars.SOURCE_CHAT }}
           TARGET_CHAT: ${{ vars.TARGET_CHAT }}
         run: python forward.py
