@@ -1,0 +1,47 @@
+name: Telegram Hourly Forward
+
+on:
+  schedule:
+    - cron: "0 * * * *"      # Every hour at minute 0 (UTC)
+  workflow_dispatch:          # Manual trigger for testing
+
+permissions:
+  contents: write             # Needed to commit last_id.json back
+
+jobs:
+  forward:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run forward script
+        env:
+          API_ID: ${{ secrets.API_ID }}
+          API_HASH: ${{ secrets.API_HASH }}
+          SESSION_STRING: ${{ secrets.SESSION_STRING }}
+          SOURCE_CHAT: ${{ vars.SOURCE_CHAT }}
+          TARGET_CHAT: ${{ vars.TARGET_CHAT }}
+        run: python forward.py
+
+      - name: Commit updated last_id.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [ -f last_id.json ]; then
+            git add last_id.json
+            git diff --staged --quiet || git commit -m "Update last_id [skip ci]"
+            git push
+          else
+            echo "No last_id.json created — nothing to commit."
+          fi
