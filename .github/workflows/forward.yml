@@ -15,8 +15,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-         ref: ${{ github.sha }}
-         token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -28,6 +28,7 @@ jobs:
 
       - name: Run forward script
         env:
+          # All values come from repository Variables (not Secrets)
           API_ID: ${{ vars.API_ID }}
           API_HASH: ${{ vars.API_HASH }}
           SESSION_STRING: ${{ vars.SESSION_STRING }}
@@ -42,7 +43,7 @@ jobs:
           if [ -f last_id.json ]; then
             git add last_id.json
             git diff --staged --quiet || git commit -m "Update last_id [skip ci]"
-            git push
+            git push origin HEAD:${{ github.ref_name }}
           else
             echo "No last_id.json created — nothing to commit."
           fi
